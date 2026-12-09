@@ -715,9 +715,9 @@ showHelpRestorePopup(BuildContext context) {
 }
 
 bool hidePremiumPopup() {
-  return premiumPopupEnabled == false ||
-      appStateSettings["purchaseID"] != null ||
-      appStateSettings["previewDemo"] == true;
+  // Custom build: never show the Cashew Pro popups or banners
+  // All the premiumPopup* functions and Pro promo widgets check this first
+  return true;
 }
 
 Future<bool> premiumPopupPushRoute(BuildContext context) async {
