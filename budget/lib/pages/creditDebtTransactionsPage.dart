@@ -93,9 +93,17 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
     super.dispose();
   }
 
-  void toggleGroupByTitle() {
+  // Fades the list out, switches the view and fades it back in
+  double listOpacity = 1;
+  Future<void> toggleGroupByTitle() async {
+    setState(() {
+      listOpacity = 0;
+    });
+    await Future.delayed(Duration(milliseconds: 200));
+    if (!mounted) return;
     setState(() {
       groupByTitle = !groupByTitle;
+      listOpacity = 1;
     });
     updateSettings("loansGroupByTitle", groupByTitle,
         updateGlobalState: false);
@@ -222,7 +230,11 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
 
   List<Widget> oneTimeLoanList(bool hasSomeLongTermLoans) {
     return [
-      StreamBuilder<List<Transaction>>(
+      SliverAnimatedOpacity(
+        opacity: listOpacity,
+        duration: Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        sliver: StreamBuilder<List<Transaction>>(
         stream: database.watchAllCreditDebtTransactions(isCredit, searchValue),
         builder: (context, snapshot) {
           if (snapshot.hasData) {
@@ -304,6 +316,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
             return SliverToBoxAdapter();
           }
         },
+      ),
       ),
       SliverToBoxAdapter(
         child: SizedBox(height: 75),
