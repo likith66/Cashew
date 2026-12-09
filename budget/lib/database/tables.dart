@@ -1190,6 +1190,16 @@ class FinanceDatabase extends _$FinanceDatabase {
           // The column already existed
         }
 
+        // Make sure budgets.recurrenceEndDate exists, for example if the
+        // 46to47 migration did not run correctly on an imported database
+        try {
+          final m = createMigrator();
+          await m.addColumn(budgets, budgets.recurrenceEndDate);
+          print("Migration successfully fixed budgets.recurrenceEndDate");
+        } catch (e) {
+          // The column already existed
+        }
+
         if (details.hadUpgrade && details.versionBefore != null) {
           print(
               "Migration Version Before: " + details.versionBefore.toString());
