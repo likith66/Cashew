@@ -522,17 +522,23 @@ DateTime getDatePastToDetermineBudgetDate(int index, Budget budget,
     {bool isChecking = true}) {
   BudgetReoccurence? reoccurrence = budget.reoccurrence;
   int periodLength = budget.periodLength;
-  if (reoccurrence == null) return DateTime.now();
+  // Once a budget has ended, count the periods back from its end date
+  // instead of today, otherwise the last period shows up more than once
+  DateTime now = DateTime.now();
+  DateTime? recurrenceEndDay = getBudgetRecurrenceEndDay(budget);
+  if (recurrenceEndDay != null && now.isAfter(recurrenceEndDay))
+    now = recurrenceEndDay;
+  if (reoccurrence == null) return now;
 
-  int year = DateTime.now().year -
+  int year = now.year -
       (reoccurrence == BudgetReoccurence.yearly ? index * periodLength : 0);
-  int month = DateTime.now().month -
+  int month = now.month -
       (reoccurrence == BudgetReoccurence.monthly ? index * periodLength : 0);
   // This fixes a bug where if the currentDate is the 31 of a month, February for example won't be considered since it doesn't have 30 days
   // Every monthly budget will have a day that falls on the first!
   int day = reoccurrence == BudgetReoccurence.monthly
       ? 1
-      : DateTime.now().day -
+      : now.day -
           (reoccurrence == BudgetReoccurence.daily ? index * periodLength : 0) -
           (reoccurrence == BudgetReoccurence.weekly
               ? index * 7 * periodLength
@@ -546,7 +552,7 @@ DateTime getDatePastToDetermineBudgetDate(int index, Budget budget,
   if (isChecking && reoccurrence == BudgetReoccurence.monthly) {
     DateTimeRange budgetRange = getBudgetDate(
         budget, getDatePastToDetermineBudgetDate(0, budget, isChecking: false));
-    if (budgetRange.end.isBefore(DateTime.now().subtract(Duration(days: 1))))
+    if (budgetRange.end.isBefore(now.subtract(Duration(days: 1))))
       return getDatePastToDetermineBudgetDate(index - 1, budget,
           isChecking: false);
   }

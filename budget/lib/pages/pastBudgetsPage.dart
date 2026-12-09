@@ -834,7 +834,9 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                                 budget: widget.budget,
                                 smallBudgetContainer: true,
                                 showTodayForSmallBudget:
-                                    (index == 0 ? true : false),
+                                    (index == 0 && !isBudgetEnded(widget.budget)
+                                        ? true
+                                        : false),
                                 dateForRange: datePast,
                                 backgroundColor: widget.backgroundColor,
                                 dateForRangeIndex: index,
@@ -893,7 +895,10 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                                   budget: widget.budget,
                                   smallBudgetContainer: true,
                                   showTodayForSmallBudget:
-                                      (index == 0 ? true : false),
+                                      (index == 0 &&
+                                              !isBudgetEnded(widget.budget)
+                                          ? true
+                                          : false),
                                   dateForRange: datePast,
                                   backgroundColor: widget.backgroundColor,
                                   dateForRangeIndex: index,

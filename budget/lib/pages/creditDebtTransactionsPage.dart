@@ -11,6 +11,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
+import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/extraInfoBoxes.dart';
 import 'package:budget/widgets/fab.dart';
@@ -92,6 +93,14 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
     super.dispose();
   }
 
+  void toggleGroupByTitle() {
+    setState(() {
+      groupByTitle = !groupByTitle;
+    });
+    updateSettings("loansGroupByTitle", groupByTitle,
+        updateGlobalState: false);
+  }
+
   Widget buildTitleGroup(BuildContext context, LoanTitleGroup group) {
     bool expanded = expandedTitleGroups.contains(group.key);
     Color color = group.total == 0
@@ -122,6 +131,13 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                   EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 14),
               child: Row(
                 children: [
+                  if (group.categoryPk != null)
+                    CategoryIcon(
+                      categoryPk: group.categoryPk,
+                      size: 30,
+                      margin: EdgeInsetsDirectional.only(end: 14),
+                      canEditByLongPress: false,
+                    ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,36 +222,6 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
 
   List<Widget> oneTimeLoanList(bool hasSomeLongTermLoans) {
     return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-              start: 13, end: 13, top: 4, bottom: 6),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: IntrinsicWidth(
-              child: ExtraInfoButton(
-                onTap: () {
-                  setState(() {
-                    groupByTitle = !groupByTitle;
-                  });
-                  updateSettings("loansGroupByTitle", groupByTitle,
-                      updateGlobalState: false);
-                },
-                color: groupByTitle
-                    ? Theme.of(context).colorScheme.secondaryContainer
-                    : Theme.of(context)
-                        .colorScheme
-                        .secondaryContainer
-                        .withOpacity(0.4),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.workspaces_outlined
-                    : Icons.workspaces_rounded,
-                text: "group-by-title".tr(),
-              ),
-            ),
-          ),
-        ),
-      ),
       StreamBuilder<List<Transaction>>(
         stream: database.watchAllCreditDebtTransactions(isCredit, searchValue),
         builder: (context, snapshot) {
@@ -410,6 +396,30 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                     customPadding: EdgeInsetsDirectional.zero,
                   ),
                 ),
+              ),
+              // Only the one-time tab can be grouped
+              AnimatedBuilder(
+                animation: _tabController.animation!,
+                builder: (context, _) {
+                  return _tabController.animation!.value.round() == 0
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 7.0),
+                          child: ButtonIcon(
+                            key: ValueKey("group-by-title"),
+                            onTap: toggleGroupByTitle,
+                            color: groupByTitle
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                            iconColor: groupByTitle
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : null,
+                            icon: appStateSettings["outlinedIcons"]
+                                ? Icons.workspaces_outlined
+                                : Icons.workspaces_rounded,
+                          ),
+                        )
+                      : SizedBox.shrink();
+                },
               ),
               AnimatedSizeSwitcher(
                 child: searchValue == null
@@ -823,6 +833,8 @@ class LoanTitleGroup {
   // Title as first seen
   final String title;
   final List<Transaction> transactions = [];
+  // The category used most by the transactions in this group
+  String? categoryPk;
   // Total of the paid transactions in the primary currency, this matches how
   // the total at the top of the loans page is calculated
   // Negative: you get, positive: you owe
@@ -841,6 +853,23 @@ List<LoanTitleGroup> groupLoanTransactionsByTitle(
     if (transaction.paid) {
       group.total += transaction.amount *
           amountRatioToPrimaryCurrencyGivenPk(allWallets, transaction.walletFk);
+    }
+  }
+  for (LoanTitleGroup group in groups.values) {
+    // Count the categories, on a tie the most recent transaction wins since
+    // the transactions are ordered newest first
+    Map<String, int> categoryCounts = {};
+    for (Transaction transaction in group.transactions) {
+      categoryCounts[transaction.categoryFk] =
+          (categoryCounts[transaction.categoryFk] ?? 0) + 1;
+    }
+    int mostUsedCount = 0;
+    for (Transaction transaction in group.transactions) {
+      int count = categoryCounts[transaction.categoryFk] ?? 0;
+      if (count > mostUsedCount) {
+        mostUsedCount = count;
+        group.categoryPk = transaction.categoryFk;
+      }
     }
   }
   List<LoanTitleGroup> list = groups.values.toList();
