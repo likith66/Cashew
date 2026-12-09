@@ -3609,6 +3609,12 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
           defaultConstraints: GeneratedColumn.constraintIsAlways(
               'CHECK ("is_absolute_spending_limit" IN (0, 1))'),
           defaultValue: const Constant(false));
+  static const VerificationMeta _recurrenceEndDateMeta =
+      const VerificationMeta('recurrenceEndDate');
+  @override
+  late final GeneratedColumn<DateTime> recurrenceEndDate =
+      GeneratedColumn<DateTime>('recurrence_end_date', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         budgetPk,
@@ -3637,7 +3643,8 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
         sharedDateUpdated,
         sharedMembers,
         sharedAllMembersEver,
-        isAbsoluteSpendingLimit
+        isAbsoluteSpendingLimit,
+        recurrenceEndDate
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3758,6 +3765,12 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
               data['is_absolute_spending_limit']!,
               _isAbsoluteSpendingLimitMeta));
     }
+    if (data.containsKey('recurrence_end_date')) {
+      context.handle(
+          _recurrenceEndDateMeta,
+          recurrenceEndDate.isAcceptableOrUnknown(
+              data['recurrence_end_date']!, _recurrenceEndDateMeta));
+    }
     return context;
   }
 
@@ -3834,6 +3847,8 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
       isAbsoluteSpendingLimit: attachedDatabase.typeMapping.read(
           DriftSqlType.bool,
           data['${effectivePrefix}is_absolute_spending_limit'])!,
+      recurrenceEndDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}recurrence_end_date']),
     );
   }
 
@@ -3915,6 +3930,7 @@ class Budget extends DataClass implements Insertable<Budget> {
   final List<String>? sharedMembers;
   final List<String>? sharedAllMembersEver;
   final bool isAbsoluteSpendingLimit;
+  final DateTime? recurrenceEndDate;
   const Budget(
       {required this.budgetPk,
       required this.name,
@@ -3942,7 +3958,8 @@ class Budget extends DataClass implements Insertable<Budget> {
       this.sharedDateUpdated,
       this.sharedMembers,
       this.sharedAllMembersEver,
-      required this.isAbsoluteSpendingLimit});
+      required this.isAbsoluteSpendingLimit,
+      this.recurrenceEndDate});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -4013,6 +4030,9 @@ class Budget extends DataClass implements Insertable<Budget> {
           Variable<String>(converter.toSql(sharedAllMembersEver));
     }
     map['is_absolute_spending_limit'] = Variable<bool>(isAbsoluteSpendingLimit);
+    if (!nullToAbsent || recurrenceEndDate != null) {
+      map['recurrence_end_date'] = Variable<DateTime>(recurrenceEndDate);
+    }
     return map;
   }
 
@@ -4070,6 +4090,9 @@ class Budget extends DataClass implements Insertable<Budget> {
           ? const Value.absent()
           : Value(sharedAllMembersEver),
       isAbsoluteSpendingLimit: Value(isAbsoluteSpendingLimit),
+      recurrenceEndDate: recurrenceEndDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recurrenceEndDate),
     );
   }
 
@@ -4115,6 +4138,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           serializer.fromJson<List<String>?>(json['sharedAllMembersEver']),
       isAbsoluteSpendingLimit:
           serializer.fromJson<bool>(json['isAbsoluteSpendingLimit']),
+      recurrenceEndDate:
+          serializer.fromJson<DateTime?>(json['recurrenceEndDate']),
     );
   }
   @override
@@ -4155,6 +4180,7 @@ class Budget extends DataClass implements Insertable<Budget> {
           serializer.toJson<List<String>?>(sharedAllMembersEver),
       'isAbsoluteSpendingLimit':
           serializer.toJson<bool>(isAbsoluteSpendingLimit),
+      'recurrenceEndDate': serializer.toJson<DateTime?>(recurrenceEndDate),
     };
   }
 
@@ -4186,7 +4212,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           Value<DateTime?> sharedDateUpdated = const Value.absent(),
           Value<List<String>?> sharedMembers = const Value.absent(),
           Value<List<String>?> sharedAllMembersEver = const Value.absent(),
-          bool? isAbsoluteSpendingLimit}) =>
+          bool? isAbsoluteSpendingLimit,
+          Value<DateTime?> recurrenceEndDate = const Value.absent()}) =>
       Budget(
         budgetPk: budgetPk ?? this.budgetPk,
         name: name ?? this.name,
@@ -4233,6 +4260,9 @@ class Budget extends DataClass implements Insertable<Budget> {
             : this.sharedAllMembersEver,
         isAbsoluteSpendingLimit:
             isAbsoluteSpendingLimit ?? this.isAbsoluteSpendingLimit,
+        recurrenceEndDate: recurrenceEndDate.present
+            ? recurrenceEndDate.value
+            : this.recurrenceEndDate,
       );
   @override
   String toString() {
@@ -4263,7 +4293,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           ..write('sharedDateUpdated: $sharedDateUpdated, ')
           ..write('sharedMembers: $sharedMembers, ')
           ..write('sharedAllMembersEver: $sharedAllMembersEver, ')
-          ..write('isAbsoluteSpendingLimit: $isAbsoluteSpendingLimit')
+          ..write('isAbsoluteSpendingLimit: $isAbsoluteSpendingLimit, ')
+          ..write('recurrenceEndDate: $recurrenceEndDate')
           ..write(')'))
         .toString();
   }
@@ -4296,7 +4327,8 @@ class Budget extends DataClass implements Insertable<Budget> {
         sharedDateUpdated,
         sharedMembers,
         sharedAllMembersEver,
-        isAbsoluteSpendingLimit
+        isAbsoluteSpendingLimit,
+        recurrenceEndDate
       ]);
   @override
   bool operator ==(Object other) =>
@@ -4328,7 +4360,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           other.sharedDateUpdated == this.sharedDateUpdated &&
           other.sharedMembers == this.sharedMembers &&
           other.sharedAllMembersEver == this.sharedAllMembersEver &&
-          other.isAbsoluteSpendingLimit == this.isAbsoluteSpendingLimit);
+          other.isAbsoluteSpendingLimit == this.isAbsoluteSpendingLimit &&
+          other.recurrenceEndDate == this.recurrenceEndDate);
 }
 
 class BudgetsCompanion extends UpdateCompanion<Budget> {
@@ -4359,6 +4392,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
   final Value<List<String>?> sharedMembers;
   final Value<List<String>?> sharedAllMembersEver;
   final Value<bool> isAbsoluteSpendingLimit;
+  final Value<DateTime?> recurrenceEndDate;
   final Value<int> rowid;
   const BudgetsCompanion({
     this.budgetPk = const Value.absent(),
@@ -4388,6 +4422,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     this.sharedMembers = const Value.absent(),
     this.sharedAllMembersEver = const Value.absent(),
     this.isAbsoluteSpendingLimit = const Value.absent(),
+    this.recurrenceEndDate = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BudgetsCompanion.insert({
@@ -4418,6 +4453,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     this.sharedMembers = const Value.absent(),
     this.sharedAllMembersEver = const Value.absent(),
     this.isAbsoluteSpendingLimit = const Value.absent(),
+    this.recurrenceEndDate = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
         amount = Value(amount),
@@ -4453,6 +4489,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     Expression<String>? sharedMembers,
     Expression<String>? sharedAllMembersEver,
     Expression<bool>? isAbsoluteSpendingLimit,
+    Expression<DateTime>? recurrenceEndDate,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4489,6 +4526,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
         'shared_all_members_ever': sharedAllMembersEver,
       if (isAbsoluteSpendingLimit != null)
         'is_absolute_spending_limit': isAbsoluteSpendingLimit,
+      if (recurrenceEndDate != null) 'recurrence_end_date': recurrenceEndDate,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4521,6 +4559,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       Value<List<String>?>? sharedMembers,
       Value<List<String>?>? sharedAllMembersEver,
       Value<bool>? isAbsoluteSpendingLimit,
+      Value<DateTime?>? recurrenceEndDate,
       Value<int>? rowid}) {
     return BudgetsCompanion(
       budgetPk: budgetPk ?? this.budgetPk,
@@ -4554,6 +4593,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       sharedAllMembersEver: sharedAllMembersEver ?? this.sharedAllMembersEver,
       isAbsoluteSpendingLimit:
           isAbsoluteSpendingLimit ?? this.isAbsoluteSpendingLimit,
+      recurrenceEndDate: recurrenceEndDate ?? this.recurrenceEndDate,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4669,6 +4709,9 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       map['is_absolute_spending_limit'] =
           Variable<bool>(isAbsoluteSpendingLimit.value);
     }
+    if (recurrenceEndDate.present) {
+      map['recurrence_end_date'] = Variable<DateTime>(recurrenceEndDate.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4705,6 +4748,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
           ..write('sharedMembers: $sharedMembers, ')
           ..write('sharedAllMembersEver: $sharedAllMembersEver, ')
           ..write('isAbsoluteSpendingLimit: $isAbsoluteSpendingLimit, ')
+          ..write('recurrenceEndDate: $recurrenceEndDate, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

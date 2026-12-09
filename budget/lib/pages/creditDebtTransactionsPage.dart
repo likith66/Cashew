@@ -6,6 +6,7 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
+import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
@@ -33,6 +34,8 @@ import 'package:provider/provider.dart';
 import 'package:implicitly_animated_reorderable_list/implicitly_animated_reorderable_list.dart';
 import 'package:implicitly_animated_reorderable_list/transitions.dart';
 import 'package:budget/widgets/textInput.dart';
+import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/widgets/tappable.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
 class CreditDebtTransactions extends StatefulWidget {
@@ -55,6 +58,9 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
 
   late bool? isCredit = widget.isCredit;
   String? searchValue;
+  // One-time loans can be shown as a list or grouped by their title
+  bool groupByTitle = appStateSettings["loansGroupByTitle"] == true;
+  Set<String> expandedTitleGroups = {};
   FocusNode _searchFocusNode = FocusNode();
   int? numberLongTerm;
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
@@ -86,8 +92,150 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
     super.dispose();
   }
 
+  Widget buildTitleGroup(BuildContext context, LoanTitleGroup group) {
+    bool expanded = expandedTitleGroups.contains(group.key);
+    Color color = group.total == 0
+        ? getColor(context, "black")
+        : group.total < 0
+            ? getColor(context, "unPaidUpcoming")
+            : getColor(context, "unPaidOverdue");
+    int count = group.transactions.length;
+    return Column(
+      key: ValueKey(group.key),
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.symmetric(horizontal: 13, vertical: 3),
+          child: Tappable(
+            onTap: () {
+              setState(() {
+                if (expanded) {
+                  expandedTitleGroups.remove(group.key);
+                } else {
+                  expandedTitleGroups.add(group.key);
+                }
+              });
+            },
+            color: getColor(context, "lightDarkAccentHeavyLight"),
+            borderRadius: 15,
+            child: Padding(
+              padding:
+                  EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextFont(
+                          text: group.title == ""
+                              ? "no-title".tr()
+                              : group.title,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        TextFont(
+                          text: count.toString() +
+                              " " +
+                              (count == 1 ? "transaction" : "transactions")
+                                  .tr()
+                                  .toLowerCase(),
+                          fontSize: 13,
+                          textColor: getColor(context, "textLight"),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      TextFont(
+                        text: convertToMoney(
+                          Provider.of<AllWallets>(context),
+                          group.total.abs(),
+                        ),
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        textColor: color,
+                      ),
+                      if (group.total != 0)
+                        TextFont(
+                          text: (group.total < 0 ? "you-get" : "you-owe").tr(),
+                          fontSize: 12,
+                          textColor: color,
+                        ),
+                    ],
+                  ),
+                  SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: Duration(milliseconds: 250),
+                    child: Icon(
+                      appStateSettings["outlinedIcons"]
+                          ? Icons.keyboard_arrow_down_outlined
+                          : Icons.keyboard_arrow_down_rounded,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedExpanded(
+          expand: expanded,
+          child: Column(
+            children: [
+              for (Transaction item in group.transactions)
+                TransactionEntry(
+                  openPage: AddTransactionPage(
+                    transaction: item,
+                    routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+                  ),
+                  transaction: item,
+                  listID: "CreditDebt",
+                  key: ValueKey(item.transactionPk),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   List<Widget> oneTimeLoanList(bool hasSomeLongTermLoans) {
     return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+              start: 13, end: 13, top: 4, bottom: 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: IntrinsicWidth(
+              child: ExtraInfoButton(
+                onTap: () {
+                  setState(() {
+                    groupByTitle = !groupByTitle;
+                  });
+                  updateSettings("loansGroupByTitle", groupByTitle,
+                      updateGlobalState: false);
+                },
+                color: groupByTitle
+                    ? Theme.of(context).colorScheme.secondaryContainer
+                    : Theme.of(context)
+                        .colorScheme
+                        .secondaryContainer
+                        .withOpacity(0.4),
+                icon: appStateSettings["outlinedIcons"]
+                    ? Icons.workspaces_outlined
+                    : Icons.workspaces_rounded,
+                text: "group-by-title".tr(),
+              ),
+            ),
+          ),
+        ),
+      ),
       StreamBuilder<List<Transaction>>(
         stream: database.watchAllCreditDebtTransactions(isCredit, searchValue),
         builder: (context, snapshot) {
@@ -119,6 +267,19 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                         ),
                     ],
                   ),
+                ),
+              );
+            }
+
+            if (groupByTitle) {
+              List<LoanTitleGroup> groups = groupLoanTransactionsByTitle(
+                Provider.of<AllWallets>(context),
+                snapshot.data!,
+              );
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => buildTitleGroup(context, groups[index]),
+                  childCount: groups.length,
                 ),
               );
             }
@@ -653,4 +814,36 @@ class AddLoanPopup extends StatelessWidget {
       ),
     );
   }
+}
+
+class LoanTitleGroup {
+  LoanTitleGroup({required this.key, required this.title});
+  // Lowercased title used to match transactions with the same title
+  final String key;
+  // Title as first seen
+  final String title;
+  final List<Transaction> transactions = [];
+  // Total of the paid transactions in the primary currency, this matches how
+  // the total at the top of the loans page is calculated
+  // Negative: you get, positive: you owe
+  double total = 0;
+}
+
+List<LoanTitleGroup> groupLoanTransactionsByTitle(
+    AllWallets allWallets, List<Transaction> transactions) {
+  Map<String, LoanTitleGroup> groups = {};
+  for (Transaction transaction in transactions) {
+    String title = transaction.name.trim();
+    String key = title.toLowerCase();
+    LoanTitleGroup group =
+        groups.putIfAbsent(key, () => LoanTitleGroup(key: key, title: title));
+    group.transactions.add(transaction);
+    if (transaction.paid) {
+      group.total += transaction.amount *
+          amountRatioToPrimaryCurrencyGivenPk(allWallets, transaction.walletFk);
+    }
+  }
+  List<LoanTitleGroup> list = groups.values.toList();
+  list.sort((a, b) => b.total.abs().compareTo(a.total.abs()));
+  return list;
 }

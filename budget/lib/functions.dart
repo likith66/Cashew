@@ -571,8 +571,34 @@ BudgetReoccurence mapRecurrence(String? recurrenceString) {
   return BudgetReoccurence.monthly;
 }
 
+// The last day of a recurring budget, null if it never ends (or is custom)
+DateTime? getBudgetRecurrenceEndDay(Budget budget) {
+  if (budget.reoccurrence == BudgetReoccurence.custom) return null;
+  return budget.recurrenceEndDate?.justDay();
+}
+
+// A recurring budget has ended once the current day is after its end date
+bool isBudgetEnded(Budget budget) {
+  DateTime? endDay = getBudgetRecurrenceEndDay(budget);
+  if (endDay == null) return false;
+  return DateTime.now().justDay().isAfter(endDay);
+}
+
 //get the current period of a repetitive budget
+// If the budget has an end date, no period past it is returned and the last
+// period is cut off at the end date
 DateTimeRange getBudgetDate(Budget budget, DateTime currentDate) {
+  DateTime? endDay = getBudgetRecurrenceEndDay(budget);
+  if (endDay == null) return _getBudgetDateUnbounded(budget, currentDate);
+  DateTime lastMoment = endDay.add(Duration(hours: 12));
+  if (currentDate.isAfter(lastMoment)) currentDate = lastMoment;
+  DateTimeRange range = _getBudgetDateUnbounded(budget, currentDate);
+  if (range.end.isAfter(endDay))
+    range = DateTimeRange(start: range.start, end: endDay);
+  return range;
+}
+
+DateTimeRange _getBudgetDateUnbounded(Budget budget, DateTime currentDate) {
   budget = database.limitBudgetPeriod(budget);
   if (budget.reoccurrence == BudgetReoccurence.custom) {
     return DateTimeRange(start: budget.startDate, end: budget.endDate);

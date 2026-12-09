@@ -623,7 +623,8 @@ class BudgetTimeline extends StatelessWidget {
                 ? Container()
                 : TextFont(
                     textAlign: TextAlign.center,
-                    text: getWordedDateShort(
+                    text: (isBudgetEnded(budget) && dateForRange == null ? "budget-ended".tr() + " " : "") +
+                        getWordedDateShort(
                         getBudgetDate(budget, dateForRangeLocal).end,
                         includeYear:
                             budget.reoccurrence == BudgetReoccurence.yearly),
@@ -647,7 +648,8 @@ class BudgetTimeline extends StatelessWidget {
                     ),
                     TextFont(
                       textAlign: TextAlign.center,
-                      text: getWordedDateShortMore(
+                      text: (isBudgetEnded(budget) && dateForRange == null ? "budget-ended".tr() + " " : "") +
+                        getWordedDateShortMore(
                           getBudgetDate(budget, dateForRangeLocal).end,
                           includeYear:
                               budget.reoccurrence == BudgetReoccurence.yearly),

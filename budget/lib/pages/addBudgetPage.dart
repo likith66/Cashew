@@ -114,6 +114,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
   int selectedPeriodLength = 1;
   DateTime selectedStartDate = DateTime.now().firstDayOfMonth();
   DateTime? selectedEndDate;
+  DateTime? selectedRecurrenceEndDate;
   late Color? selectedColor =
       widget.budget?.colour == null ? null : HexColor(widget.budget?.colour);
   String selectedRecurrence = "Monthly";
@@ -300,6 +301,9 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
       colour: toHexString(selectedColor),
       startDate: selectedStartDate,
       endDate: selectedEndDate ?? DateTime.now(),
+      recurrenceEndDate: mapRecurrence(selectedRecurrence) == BudgetReoccurence.custom
+          ? null
+          : selectedRecurrenceEndDate,
       categoryFks: selectedCategoryPks,
       categoryFksExclude: selectedCategoryPksExclude,
       addedTransactionsOnly: selectedAddedTransactionsOnly,
@@ -411,6 +415,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
           : enumRecurrence[widget.budget!.reoccurrence];
       selectedStartDate = widget.budget!.startDate;
       selectedEndDate = widget.budget!.endDate;
+      selectedRecurrenceEndDate = widget.budget!.recurrenceEndDate;
       selectedColor = widget.budget!.colour == null
           ? null
           : HexColor(widget.budget!.colour);
@@ -768,6 +773,12 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                   });
                 },
                 initialSelectedEndDate: selectedEndDate,
+                setSelectedRecurrenceEndDate: (date) {
+                  setState(() {
+                    selectedRecurrenceEndDate = date;
+                  });
+                },
+                initialSelectedRecurrenceEndDate: selectedRecurrenceEndDate,
                 afterAmountEnteredDismissed: (amountEntered) {
                   if (widget.budget != null &&
                       amountEntered != null &&
@@ -1437,6 +1448,8 @@ class BudgetDetails extends StatefulWidget {
     required this.setSelectedRecurrence,
     required this.setSelectedStartDate,
     required this.setSelectedEndDate,
+    this.setSelectedRecurrenceEndDate,
+    this.initialSelectedRecurrenceEndDate,
     this.setSelectedWalletPk,
     this.initialSelectedWalletPk,
     this.initialSelectedAmount,
@@ -1453,6 +1466,8 @@ class BudgetDetails extends StatefulWidget {
   final Function(String) setSelectedRecurrence;
   final Function(DateTime) setSelectedStartDate;
   final Function(DateTime?) setSelectedEndDate;
+  final Function(DateTime?)? setSelectedRecurrenceEndDate;
+  final DateTime? initialSelectedRecurrenceEndDate;
   final Function(String)? setSelectedWalletPk;
   final String? initialSelectedWalletPk;
   final double? initialSelectedAmount;
@@ -1471,6 +1486,7 @@ class _BudgetDetailsState extends State<BudgetDetails> {
   late int selectedPeriodLength;
   late DateTime selectedStartDate;
   late DateTime? selectedEndDate;
+  DateTime? selectedRecurrenceEndDate;
   late String selectedRecurrence;
   String selectedRecurrenceDisplay = "month";
   late String selectedWalletPk;
@@ -1482,6 +1498,7 @@ class _BudgetDetailsState extends State<BudgetDetails> {
     selectedStartDate =
         widget.initialSelectedStartDate ?? DateTime.now().firstDayOfMonth();
     selectedEndDate = widget.initialSelectedEndDate;
+    selectedRecurrenceEndDate = widget.initialSelectedRecurrenceEndDate;
     selectedRecurrence = widget.initialSelectedRecurrence ?? "Monthly";
     selectedWalletPk =
         widget.initialSelectedWalletPk ?? appStateSettings["selectedWalletPk"];
@@ -1643,6 +1660,22 @@ class _BudgetDetailsState extends State<BudgetDetails> {
     final DateTime? picked =
         await showCustomDatePicker(context, selectedStartDate);
     setSelectedStartDate(picked);
+  }
+
+  Future<void> selectRecurrenceEndDate(BuildContext context) async {
+    final DateTime? picked = await showCustomDatePicker(
+      context,
+      selectedRecurrenceEndDate ?? selectedStartDate.justDay(monthOffset: 1),
+    );
+    if (picked != null) setSelectedRecurrenceEndDate(picked);
+  }
+
+  setSelectedRecurrenceEndDate(DateTime? date) {
+    widget.setSelectedRecurrenceEndDate?.call(date);
+    setState(() {
+      selectedRecurrenceEndDate = date;
+    });
+    widget.determineBottomButton();
   }
 
   setSelectedStartDate(DateTime? date) {
@@ -1837,6 +1870,70 @@ class _BudgetDetailsState extends State<BudgetDetails> {
                   ),
           ),
         ),
+        AnimatedExpanded(
+          expand: selectedRecurrence != "Custom",
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Tappable(
+                    onTap: () {
+                      selectRecurrenceEndDate(context);
+                    },
+                    color: Colors.transparent,
+                    borderRadius: 15,
+                    child: Container(
+                      padding: EdgeInsetsDirectional.symmetric(
+                          horizontal: 5, vertical: 4),
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          Padding(
+                            padding:
+                                const EdgeInsetsDirectional.only(bottom: 5.8),
+                            child: TextFont(
+                              text: "ends".tr() + " ",
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: TappableTextEntry(
+                              title: selectedRecurrenceEndDate == null
+                                  ? "never".tr()
+                                  : getWordedDateShortMore(
+                                      selectedRecurrenceEndDate!),
+                              placeholder: "",
+                              onTap: () {},
+                              fontSize: 25,
+                              fontWeight: FontWeight.bold,
+                              internalPadding: EdgeInsetsDirectional.symmetric(
+                                  vertical: 2, horizontal: 4),
+                              padding: EdgeInsetsDirectional.symmetric(
+                                  vertical: 0, horizontal: 5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (selectedRecurrenceEndDate != null)
+                  ButtonIcon(
+                    onTap: () {
+                      setSelectedRecurrenceEndDate(null);
+                    },
+                    icon: appStateSettings["outlinedIcons"]
+                        ? Icons.close_outlined
+                        : Icons.close_rounded,
+                  ),
+              ],
+            ),
+          ),
+        ),
         if (widget.showCurrentPeriod)
           AnimatedExpanded(
             expand:
@@ -1857,6 +1954,7 @@ class _BudgetDetailsState extends State<BudgetDetails> {
                   order: -1,
                   walletFk: "",
                   isAbsoluteSpendingLimit: false,
+                  recurrenceEndDate: selectedRecurrenceEndDate,
                   income: false,
                   archived: false,
                 ),

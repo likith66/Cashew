@@ -26,7 +26,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 46;
+int schemaVersionGlobal = 47;
 
 // To update and migrate the database, check the README
 
@@ -469,6 +469,8 @@ class Budgets extends Table {
       text().map(const StringListInColumnConverter()).nullable()();
   BoolColumn get isAbsoluteSpendingLimit =>
       boolean().withDefault(const Constant(false))();
+  // Last day a recurring (non-custom) budget is active, null means it never ends
+  DateTimeColumn get recurrenceEndDate => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {budgetPk};
@@ -1113,6 +1115,16 @@ class FinanceDatabase extends _$FinanceDatabase {
               } catch (e) {
                 print(
                     "Migration Error: Error creating column categoryBudgetLimits.walletFk " +
+                        e.toString());
+              }
+            },
+            from46To47: (m, schema) async {
+              try {
+                await m.addColumn(
+                    schema.budgets, schema.budgets.recurrenceEndDate);
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating column budgets.recurrenceEndDate " +
                         e.toString());
               }
             },
