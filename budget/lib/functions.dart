@@ -580,7 +580,26 @@ BudgetReoccurence mapRecurrence(String? recurrenceString) {
 // The last day of a recurring budget, null if it never ends (or is custom)
 DateTime? getBudgetRecurrenceEndDay(Budget budget) {
   if (budget.reoccurrence == BudgetReoccurence.custom) return null;
-  return budget.recurrenceEndDate?.justDay();
+  DateTime? endDay = budget.recurrenceEndDate?.justDay();
+  if (endDay == null) return null;
+  // An end date before the start date is treated as ending on the start date
+  DateTime startDay = budget.startDate.justDay();
+  return endDay.isBefore(startDay) ? startDay : endDay;
+}
+
+// How many periods the budget history can show, periods that end before the
+// budget's start date are left out. Custom budgets have no history.
+int getBudgetHistoryMaxPeriods(Budget budget) {
+  DateTime startDay = budget.startDate.justDay();
+  int count = 0;
+  // 5000 is a safety limit so this can never loop forever
+  while (count < 5000) {
+    DateTimeRange range = getBudgetDate(
+        budget, getDatePastToDetermineBudgetDate(count, budget));
+    if (range.end.isBefore(startDay)) break;
+    count++;
+  }
+  return count < 1 ? 1 : count;
 }
 
 // A recurring budget has ended once the current day is after its end date

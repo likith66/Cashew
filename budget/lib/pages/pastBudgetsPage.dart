@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -73,7 +74,9 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
   Stream<List<double?>>? mergedStreamsBudgetTotal;
   Stream<List<double?>>? mergedStreamsCategoriesTotal;
   List<DateTimeRange> dateTimeRanges = [];
-  int amountLoaded = 8;
+  // Periods ending before the budget's start date are not shown
+  late int maxPeriods = getBudgetHistoryMaxPeriods(widget.budget);
+  late int amountLoaded = min(8, maxPeriods);
   bool amountLoadedPressedOnce = false;
   late List<String> selectedCategoryFks =
       getSelectedCategoryFksConsideringBudget();
@@ -90,7 +93,11 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
 
   @override
   void didUpdateWidget(covariant _PastBudgetsPageContent oldWidget) {
-    if (oldWidget.budget != widget.budget) loadLines(amountLoaded);
+    if (oldWidget.budget != widget.budget) {
+      maxPeriods = getBudgetHistoryMaxPeriods(widget.budget);
+      amountLoaded = min(amountLoaded, maxPeriods);
+      loadLines(amountLoaded);
+    }
     super.didUpdateWidget(oldWidget);
   }
 
@@ -534,7 +541,8 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                         ),
                       ),
                     ),
-                    LoadMorePeriodsButton(
+                    if (amountLoaded < maxPeriods)
+                      LoadMorePeriodsButton(
                       onPressed: () {
                         if (amountLoadedPressedOnce == false) {
                           setState(() {
@@ -543,9 +551,11 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                         } else {
                           int amountMoreToLoad =
                               getIsFullScreen(context) == false ? 3 : 5;
-                          loadLines(amountLoaded + amountMoreToLoad);
+                          int newAmountLoaded =
+                              min(amountLoaded + amountMoreToLoad, maxPeriods);
+                          loadLines(newAmountLoaded);
                           setState(() {
-                            amountLoaded = amountLoaded + amountMoreToLoad;
+                            amountLoaded = newAmountLoaded;
                           });
                         }
                       },
@@ -687,6 +697,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                 key: _pastBudgetContainerListStateStateKey,
                 budget: widget.budget,
                 amountLoaded: amountLoaded,
+                maxPeriods: maxPeriods,
                 setAmountLoaded: (int amountLoaded) {
                   if (amountLoadedPressedOnce == false) {
                     setState(() {
@@ -754,6 +765,7 @@ class PastBudgetContainerList extends StatefulWidget {
   const PastBudgetContainerList({
     required this.budget,
     required this.amountLoaded,
+    required this.maxPeriods,
     required this.setAmountLoaded,
     required this.loadLines,
     required this.backgroundColor,
@@ -762,6 +774,7 @@ class PastBudgetContainerList extends StatefulWidget {
 
   final Budget budget;
   final int amountLoaded;
+  final int maxPeriods;
   final Function(int) setAmountLoaded;
   final Function(int amountLoaded) loadLines;
   final Color backgroundColor;
@@ -913,6 +926,7 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                   ),
                 ),
               ),
+        if (widget.amountLoaded < widget.maxPeriods)
         SliverToBoxAdapter(
           child: Center(
             child: Padding(
@@ -927,9 +941,10 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                 onTap: () {
                   int amountMoreToLoad =
                       getIsFullScreen(context) == false ? 3 : 5;
-                  widget.loadLines(widget.amountLoaded + amountMoreToLoad);
-                  widget
-                      .setAmountLoaded(widget.amountLoaded + amountMoreToLoad);
+                  int newAmountLoaded = min(
+                      widget.amountLoaded + amountMoreToLoad, widget.maxPeriods);
+                  widget.loadLines(newAmountLoaded);
+                  widget.setAmountLoaded(newAmountLoaded);
                 },
                 text: "view-more".tr(),
               ),

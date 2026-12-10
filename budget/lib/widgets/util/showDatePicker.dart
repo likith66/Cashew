@@ -30,15 +30,22 @@ Future<DateTime?> showCustomDatePicker(
   String? helpText,
   String? cancelText,
   String? confirmText,
+  DateTime? firstDate,
+  DateTime? lastDate,
 }) async {
   minimizeKeyboard(context);
+  DateTime firstDateLocal = firstDate ?? DateTime(DateTime.now().year - 1000);
+  DateTime lastDateLocal = lastDate ?? DateTime(DateTime.now().year + 1000);
+  // The initial date has to be within the first and last date
+  if (initialDate.isBefore(firstDateLocal)) initialDate = firstDateLocal;
+  if (initialDate.isAfter(lastDateLocal)) initialDate = lastDateLocal;
   return await showDatePicker(
     context: context,
     useRootNavigator: false,
     initialDate: initialDate,
     initialEntryMode: initialEntryMode,
-    firstDate: DateTime(DateTime.now().year - 1000),
-    lastDate: DateTime(DateTime.now().year + 1000),
+    firstDate: firstDateLocal,
+    lastDate: lastDateLocal,
     helpText: helpText,
     cancelText: cancelText,
     confirmText: confirmText,

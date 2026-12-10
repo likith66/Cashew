@@ -1663,9 +1663,11 @@ class _BudgetDetailsState extends State<BudgetDetails> {
   }
 
   Future<void> selectRecurrenceEndDate(BuildContext context) async {
+    // The end date can't be before the start date
     final DateTime? picked = await showCustomDatePicker(
       context,
       selectedRecurrenceEndDate ?? selectedStartDate.justDay(monthOffset: 1),
+      firstDate: selectedStartDate.justDay(),
     );
     if (picked != null) setSelectedRecurrenceEndDate(picked);
   }
@@ -1684,6 +1686,12 @@ class _BudgetDetailsState extends State<BudgetDetails> {
       setState(() {
         selectedStartDate = date;
       });
+      // A new start date after the end date would leave a budget that ends
+      // before it starts, so the end date is cleared
+      if (selectedRecurrenceEndDate != null &&
+          selectedRecurrenceEndDate!.justDay().isBefore(date.justDay())) {
+        setSelectedRecurrenceEndDate(null);
+      }
     }
     widget.determineBottomButton();
   }
