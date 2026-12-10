@@ -419,6 +419,17 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
           lineBarsData: lineBarsData,
           minY: widget.minY,
           maxY: widget.maxY,
+          // With a single period min and max x are the same and nothing is
+          // drawn, so always give the x axis some width
+          minX: 0,
+          maxX: max(
+            1,
+            widget.spots.fold<double>(
+              0,
+              (double longest, List<FlSpot> list) =>
+                  max(longest, list.isEmpty ? 0 : list.last.x),
+            ),
+          ),
           lineTouchData: LineTouchData(
             touchCallback:
                 (FlTouchEvent event, LineTouchResponse? touchResponse) {
