@@ -26,6 +26,15 @@ import 'listItem.dart';
 
 String getChangelogString() {
   return """
+    < 5.4.4
+    Budgets can have an end date: recurring budgets stop at the end date, the last period is cut off there, and the budget is marked as ended while past periods stay viewable
+    The end date cannot be before the start date, and budget history no longer shows periods before the start date
+    Budget history no longer repeats the last period for ended budgets
+    Budget graph no longer gets squashed when a budget period is over
+    Loans page: group transactions by title to see each title's total, with the most used category icon, animated switching, and settled titles with a total of 0 hidden
+    Cashew Pro popups and promotions removed
+    Import works on mobile web, and older backups get the new budget end date column automatically
+    Web app builds use the CanvasKit renderer so graphs draw correctly on mobile, and the app icon has a dark background
     < 5.3.5
     When All Spending page opened from other means, correct date range applied
     Improve performance of heatmap homepage section
