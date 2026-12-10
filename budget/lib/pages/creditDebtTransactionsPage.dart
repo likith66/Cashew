@@ -885,7 +885,11 @@ List<LoanTitleGroup> groupLoanTransactionsByTitle(
       }
     }
   }
-  List<LoanTitleGroup> list = groups.values.toList();
+  // Only keep groups that still have something outstanding, a total of 0
+  // means everything with that title is settled. Totals can be negative (you
+  // get) or positive (you owe), both are outstanding.
+  List<LoanTitleGroup> list =
+      groups.values.where((group) => group.total.abs() >= 0.005).toList();
   list.sort((a, b) => b.total.abs().compareTo(a.total.abs()));
   return list;
 }
