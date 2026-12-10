@@ -1198,7 +1198,8 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                   keepHorizontalLineInView:
                       widget.selectedCategory == null ? true : false,
                   color: lineColor,
-                  verticalLineAt: widget.isPastBudget == true
+                  verticalLineAt: widget.isPastBudget == true ||
+                          !DateTime.now().isBefore(widget.budgetRange.end)
                       ? null
                       : (budgetRangeEnd
                               .difference(
@@ -1219,6 +1220,11 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                               .withOpacity((index) / snapshot.data!.length)
                   ],
                   horizontalLineAt: widget.isPastBudget == true ||
+                          // The period is over (e.g. the budget has ended),
+                          // or has no length, so show the full budget amount
+                          !DateTime.now().isBefore(widget.budgetRange.end) ||
+                          widget.budgetRange.end.millisecondsSinceEpoch <=
+                              widget.budgetRange.start.millisecondsSinceEpoch ||
                           (widget.budget.reoccurrence ==
                                   BudgetReoccurence.custom &&
                               widget.budget.endDate.millisecondsSinceEpoch <
@@ -1237,7 +1243,8 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                 ),
               ),
               if (widget.isPastBudget == false &&
-                  widget.budgetRange.end.isAfter(DateTime.now()))
+                  widget.budgetRange.end.isAfter(DateTime.now()) &&
+                  !isBudgetEnded(widget.budget))
                 PositionedDirectional(
                   end: 0,
                   top: 0,
