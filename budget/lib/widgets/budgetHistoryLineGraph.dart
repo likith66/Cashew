@@ -78,6 +78,9 @@ class BudgetHistoryLineGraph extends StatelessWidget {
       if (dateRanges.length - minNumberZero <= minimumNumberOfZero) {
         minNumberZero = dateRanges.length - minimumNumberOfZero;
       }
+      // With fewer periods than the minimum (e.g. a budget that just started)
+      // there is nothing to remove, a negative number would crash the graph
+      if (minNumberZero < 0) minNumberZero = 0;
 
       filteredDateRanges =
           dateRanges.take(dateRanges.length - minNumberZero).toList();
